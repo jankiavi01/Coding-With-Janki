@@ -1,0 +1,8 @@
+{
+  "appId": "com.codingwithjanki.app",
+  "appName": "Coding With Janki",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
