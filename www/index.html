@@ -90,7 +90,6 @@ button:disabled{opacity:.6}
 .g0{background:linear-gradient(160deg,#831010,#1a0505)}.g1{background:linear-gradient(160deg,#e50914,#3a0508)}.g2{background:linear-gradient(160deg,#3a3a3a,#111)}.g3{background:linear-gradient(160deg,#5c0a0a,#141414)}
 .empty{color:var(--mut);font-size:14px;margin:0}
 /* profile panel */
-.avatar+*{}
 .scrim{position:fixed;inset:0;z-index:40;background:#000b;opacity:0;pointer-events:none;transition:opacity .35s}
 .pf .scrim{opacity:1;pointer-events:auto}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(90vw,390px);z-index:50;overflow-y:auto;padding:calc(20px + env(safe-area-inset-top,0px)) 18px calc(28px + env(safe-area-inset-bottom,0px));background:radial-gradient(120% 45% at 50% 0%,#3a0508,var(--bg) 70%);border-left:1px solid var(--line);box-shadow:-20px 0 60px #000;transform:translateX(105%);visibility:hidden;transition:transform .5s cubic-bezier(.2,.8,.2,1),visibility 0s .5s}
@@ -133,7 +132,6 @@ button.r2{cursor:pointer}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){#intro{display:none}*,*::before,*::after{animation:none!important}}
 </style>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <div class="bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><span class="w1">Janki</span><span class="w2">Janki</span><span class="w3" id="w3"></span></div>
@@ -234,216 +232,20 @@ button.r2{cursor:pointer}
   <div class="info" id="ul"></div>
  </div>
 </aside>
+
 <script>
-const $=id=>document.getElementById(id);
-$("w3").textContent=Array(6).fill("JANKI  ✦  ".repeat(9)).join("\n");
+const $ = id => document.getElementById(id);
+const GEMINI_API_KEY = "AQ.Ab8RN6LUdZnSP0Q0P3v2kF8EU8JyQBnVbsMQk6oLzkEU-u0dBA";
+const GEMINI_PROJECT_NAME = "projects/835534759728";
+const GEMINI_PROJECT_NUMBER = "835534759728";
+const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
 
-/* intro: plays on every open, and again when the app returns after being away */
-const root=document.documentElement,intro=$("intro");let tm=setTimeout(end,4100),away=0;
-function end(){clearTimeout(tm);intro.classList.add("done");root.classList.add("skip")}
-function play(){clearTimeout(tm);root.classList.remove("playing","skip");intro.classList.remove("done");void root.offsetWidth;root.classList.add("playing");tm=setTimeout(end,4100)}
-intro.onclick=end;
-if(matchMedia("(prefers-reduced-motion:reduce)").matches)end();
-document.addEventListener("visibilitychange",()=>{if(document.hidden)away=Date.now();else if(away&&Date.now()-away>45000){away=0;play()}});
+$("w3").textContent = Array(6).fill("JANKI  ✦  ".repeat(9)).join("\n");
 
-/* login: demo OTP, per-number history, owner-only admin list */
-const ADMIN='8210602148';let me=null,otp=null,tries=0;
-const HK=()=>'hm_hist_'+(me?me.phone:'none');
-const ready=(async()=>{try{const u=window.claude&&await claude.use('user'),d=window.claude&&await claude.use('db');if(u&&d)return{DB:d,uid:await u.id(),own:await u.isOwner()}}catch(e){}return null})();
-async function reg(k){const g=await ready;if(!g||!me)return;try{const ref=g.DB.doc('registry/'+g.uid),s=await ref.get(),p=JSON.parse(JSON.stringify((s.exists&&s.data().phones)||{})),x=p[me.phone]||{first:Date.now(),n:0,m:0};x.last=Date.now();if(k==='login')x.n++;if(k==='mail')x.m++;if(me.name)x.name=me.name;p[me.phone]=x;await ref.set({phones:p})}catch(e){}}
-const fmt=t=>t?new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'-';
-async function loadAdmin(){
- const g=await ready,box=$('ul');box.textContent='';
- if(!g){box.textContent='डेटा अभी उपलब्ध नहीं है।';return}
- try{const s=await g.DB.collection('registry').get(),rows=[];
-  s.docs.forEach(d=>{const p=(d.data()||{}).phones||{};Object.keys(p).forEach(k=>rows.push({ph:k,...p[k]}))});
-  rows.sort((a,b)=>(b.last||0)-(a.last||0));$('uh').textContent='सभी यूज़र ('+rows.length+')';
-  rows.forEach(r=>{const w=document.createElement('div'),b=document.createElement('b'),a=document.createElement('small'),c=document.createElement('small');w.className='r2';b.textContent='+91 '+r.ph+(r.name?'  ('+r.name+')':'');a.textContent='लॉगिन '+(r.n||0)+' बार, मेल '+(r.m||0);c.textContent='पहला: '+fmt(r.first)+' | आखिरी: '+fmt(r.last);w.append(b,a,c);box.appendChild(w)})
- }catch(e){box.textContent='डेटा नहीं मिल पाया।'}
-}
-async function apply(s){
- me=s;WHO=me.phone===ADMIN?`Janki Kumar
-Hub Incharge`:(me.name||'[Name]');
- note='';['note','subj','body'].forEach(i=>$(i).value='');$('out').hidden=true;$('msg').textContent='';
- $('login').hidden=true;$('myph').textContent='+91 '+me.phone;drawHist();
- const g=await ready,adm=!!(g&&g.own&&me.phone===ADMIN);$('adm').hidden=!adm;if(adm)loadAdmin();
-}
-const rnd=()=>String(crypto.getRandomValues(new Uint32Array(1))[0]%900000+100000);
-$('lsend').onclick=()=>{const p=$('lph').value.replace(/[^0-9]/g,'');if(!/^[6-9][0-9]{9}$/.test(p)){$('lerr').textContent='सही 10 अंकों का मोबाइल नंबर डालिए।';return}
- otp={p,n:$('lnm').value.trim().slice(0,40),c:rnd(),e:Date.now()+3e5};tries=0;$('lerr').textContent='';$('lotp').textContent=otp.c;$('s1').hidden=true;$('s2').hidden=false;$('lcd').focus()};
-$('lback').onclick=()=>{$('s2').hidden=true;$('s1').hidden=false;$('lcd').value='';otp=null};
-$('lok').onclick=()=>{if(!otp)return;
- if(Date.now()>otp.e){$('lback').click();$('lerr').textContent='OTP की समय सीमा खत्म हो गई। फिर से भेजिए।';return}
- if($('lcd').value.trim()!==otp.c){if(++tries>=5){$('lback').click();$('lerr').textContent='बहुत ज़्यादा गलत कोशिशें। फिर से OTP मँगाइए।'}else $('lerr').textContent='OTP गलत है।';return}
- const s={phone:otp.p,name:otp.n};try{localStorage.setItem('hm_me',JSON.stringify(s))}catch(e){}
- otp=null;$('lcd').value='';$('lerr').textContent='';$('s2').hidden=true;$('s1').hidden=false;apply(s);reg('login')};
-$('out2').onclick=()=>{try{localStorage.removeItem('hm_me')}catch(e){}me=null;WHO='[Name]';pf(false);note='';['note','subj','body'].forEach(i=>$(i).value='');$('out').hidden=true;$('adm').hidden=true;drawHist();$('login').hidden=false};
-
-/* profile panel */
-const SK=[["HTML","CSS","PHP","Python","Freelancing"],["Last-mile Ops","Hub Management","Documentation"]];
-SK.forEach((a,g)=>a.forEach((t,k)=>{const s=document.createElement("span");s.textContent=t;if(g)s.className="o";s.style.setProperty("--k",k+g*5);$("sk").appendChild(s)}));
-function pf(o){document.body.classList.toggle("pf",o);$("dr").setAttribute("aria-hidden",String(!o));if(o)$("cl").focus()}
-$("av").onclick=()=>pf(true);$("cl").onclick=$("scrim").onclick=()=>pf(false);
-document.addEventListener("keydown",e=>{if(e.key==="Escape")pf(false)});
-$("mailid").onclick=async()=>{try{await navigator.clipboard.writeText("Jankikumar.vc@flipkart.com")}catch(e){}const h=$("mh");h.textContent="कॉपी हो गया";setTimeout(()=>h.textContent="कॉपी करने के लिए टैप कीजिए",1600)};
-
-const RULES=`Write as the hub incharge of a Flipkart last-mile delivery hub in India. A colleague or manager will read this, so it must read like a real person wrote it in two minutes, not like a tool.
-
-Work out from the note who the mail is for, what it is about and how firm it should be. A shortage report to a cluster manager is direct and factual, a leave request is brief and polite, a complaint about a vendor is firm but calm.
-
-Language: simple everyday Indian business English, unless the note asks for Hindi or Hinglish.
-
-How it should read:
-- First line after the greeting states the point. Greeting: "Hi [Name]," if the note names someone, otherwise "Hi Team," or "Hello Sir," for senior managers.
-- Short sentences, plain words, a little variation in length. Contractions are fine.
-- Cover what happened, counts, time, which shipment, DE or route, what is already done, and what is needed by when.
-- Plain sentences. Bullets only when there are three or more parallel facts. No bold, no headings, no markdown, no emojis, no em dashes.
-- Never use: "I hope this email finds you well", "I am writing to", "please be advised", "kindly", "do the needful", "ensure", "streamline", "leverage", "seamless", "rest assured", "going forward", "gentle reminder", "at the earliest", "your understanding and support".
-- End on the ask or the next step. No summary of what was already said. A single "Thanks" only if it fits naturally.
-- Never invent numbers, names, IDs, dates, times or causes. If an important fact is missing, put a short placeholder like [AWB no.] and keep placeholders to a minimum.
-- As short as it can be while complete, usually 4 to 9 lines.
-
-Output only: first line "Subject: ..." (specific and plain), a blank line, then the mail ending with "Regards," and the sender line on the next line.`;
-let WHO="Janki Kumar\nHub Incharge";
-
-let note="",busy=false;
-const TW=[["छोटा करो","make it shorter, cut anything not needed"],["ज़्यादा सख्त","make the tone firmer and more direct, still professional and not rude"],["नरम करो","make the tone softer and more polite, still brief"],["डिटेल जोड़ो","add a little more context using only the facts already present, no new facts"]];
-TW.forEach(([l,ins])=>{const b=document.createElement("button");b.textContent=l;b.onclick=()=>run("refine",ins);$("tw").appendChild(b)});
-
-function getHist(){try{return JSON.parse(localStorage.getItem(HK())||"[]")}catch(e){return[]}}
-function addHist(s,b){try{const h=getHist();h.unshift({t:Date.now(),s,b});localStorage.setItem(HK(),JSON.stringify(h.slice(0,25)))}catch(e){}reg('mail');drawHist()}
-function drawHist(){
- const box=$("hist");box.textContent="";const h=getHist();
- if(!h.length){const p=document.createElement("p");p.className="empty";p.textContent="आपके बनाए मेल यहाँ दिखेंगे।";box.appendChild(p);return}
- h.forEach((x,k)=>{
-  const w=document.createElement("div"),n=document.createElement("i"),b=document.createElement("button"),t=document.createElement("b"),d=document.createElement("small");
-  w.className="t";n.textContent=k+1;b.className="card g"+(k%4);t.textContent=x.s||"(बिना सब्जेक्ट)";
-  d.textContent=new Date(x.t).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-  b.append(t,d);b.onclick=()=>{$("out").hidden=false;$("subj").value=x.s;$("body").value=x.b;$("out").scrollIntoView({behavior:"smooth"})};
-  w.append(n,b);box.appendChild(w);
- });
-}
-drawHist();
-
-function parse(t){
- if(!/^\s*Subject:/i.test(t))return{s:"",b:t};
- const i=t.indexOf("\n"),strip=x=>x.replace(/^\s*Subject:\s*/i,"").trim();
- return i<0?{s:strip(t),b:""}:{s:strip(t.slice(0,i)),b:t.slice(i+1).replace(/^\s*\n/,"")};
-}
-function show(t){const p=parse(t);$("out").hidden=false;$("subj").value=p.s;$("body").value=p.b}
-
-async function run(mode,ins){
- if(busy)return;
- if(mode==="gen"||!note){note=$("note").value.trim();if(!note&&mode!=="refine"){$("msg").textContent="पहले थोड़ा सा बताइए कि क्या हुआ।";return}}
- busy=true;$("msg").textContent="";$("go").disabled=true;$("gol").textContent="लिख रहा हूँ…";
- try{
-  const sample=window.claude&&await claude.use("sample");
-  if(!sample){$("msg").textContent="यह फीचर यहाँ उपलब्ध नहीं है। Claude ऐप में पेज खोलिए।";return}
-  const prompt=mode==="refine"
-   ?`${RULES}\n\nSender:\n${WHO}\n\nHere is the current draft:\nSubject: ${$("subj").value}\n\n${$("body").value}\n\nRewrite it with this change: ${ins}. Keep every fact as it is.`
-   :`${RULES}\n\nOutput language: ${lang}.\nUse the selected language for the complete email.\n\nSender:\n${WHO}\n\nAdditional context: ${window._templateContext||"None"}\n\nReply context: ${window._replyContext||"None"}\n\nAttachment filenames (reference only; files are not uploaded by the AI): ${(window._attachedFiles||[]).map(f=>f.name).join(", ")||"None"}\n\nNote from the hub incharge (Hindi or Hinglish):\n${note}`;
-  const r=await sample(prompt,{cache:false,modelTier:mode==="refine"?"default":"complex",onText:({text})=>show(text)});
-  show(r.text);const p=parse(r.text);addHist(p.s,p.b);
-  $("out").scrollIntoView({behavior:"smooth",block:"start"});
- }catch(e){
-  $("msg").textContent=e&&e.code==="not_granted"?"मेल बनाने के लिए अनुमति देनी होगी।":e&&e.code==="rate_limited"?"थोड़ी देर बाद फिर कोशिश कीजिए।":"मेल नहीं बन पाया। फिर से कोशिश कीजिए।";
- }finally{busy=false;$("go").disabled=false;$("gol").textContent="मेल लिखो"}
-}
-$("go").onclick=()=>run("gen");
-
-window.GOOGLE_OAUTH_CLIENT_ID = "YOUR_GOOGLE_OAUTH_CLIENT_ID.apps.googleusercontent.com";
-/* Added features: voice input, templates, reply drafting, attachments and Gmail OAuth.
-   UI styling above is intentionally unchanged. */
-window._templateContext = "";
-window._replyContext = "";
-window._attachedFiles = [];
-
-$("voiceBtn").onclick = () => {
- const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
- if(!SR){$("featureStatus").textContent="इस browser/WebView में Voice Recognition उपलब्ध नहीं है।";return;}
- const rec = new SR(); rec.lang = $("languageSelect").value==="Hindi" ? "hi-IN" : "en-IN";
- rec.interimResults=false; rec.maxAlternatives=1;
- $("featureStatus").textContent="सुन रहा हूँ… बोलिए।";
- rec.onresult=e=>{const v=e.results[0][0].transcript;$("note").value=($("note").value.trim()?$("note").value.trim()+" ":"")+v;$("featureStatus").textContent="Voice text जोड़ दिया गया।";};
- rec.onerror=e=>$("featureStatus").textContent="Voice input नहीं हो पाया: "+e.error;
- rec.onend=()=>{if($("featureStatus").textContent==="सुन रहा हूँ… बोलिए।")$("featureStatus").textContent="Voice input बंद हुआ।";};
- rec.start();
-};
-$("templateBtn").onclick=()=>$("templatePanel").hidden=!$("templatePanel").hidden;
-$("replyBtn").onclick=()=>$("replyPanel").hidden=!$("replyPanel").hidden;
-const templates = {
- shipment_shortage:"Shipment shortage report. Mention manifest quantity, received quantity, shortage count, hub and required action.",
- wrong_shipment:"Wrong shipment / shipment mismatch found. Mention expected product, received product, shipment details and video evidence.",
- obd_failure:"OBD failure report. Mention failure observation, shipment details and available unloading/OFD footage.",
- vehicle_breakdown:"Vehicle breakdown update. Mention vehicle number, breakdown timing, affected shipments and delivery impact.",
- trip_deletion:"Trip deletion request. Mention vehicle/vendor, trip details, reason and approval/status required.",
- access_issue:"System access issue. Mention employee/user, hub/location, system name and access required.",
- lh_delay:"LH unloading delay escalation. Mention arrival time, pending unloading, operational impact and support required.",
- manpower:"Manpower / attendance issue. Mention required manpower, available manpower, pending work and support required."
-};
-$("useTemplate").onclick=()=>{
- const k=$("templateSelect").value;
- if(!k){$("featureStatus").textContent="पहले template चुनें।";return;}
- window._templateContext=templates[k];
- const labels={shipment_shortage:"Shipment shortage",wrong_shipment:"Wrong shipment / mismatch",obd_failure:"OBD failure",vehicle_breakdown:"Vehicle breakdown",trip_deletion:"Trip deletion request",access_issue:"System access issue",lh_delay:"LH unloading delay",manpower:"Manpower issue"};
- if(!$("note").value.trim())$("note").value=labels[k]+": ";
- $("templatePanel").hidden=true;$("featureStatus").textContent="Template context जोड़ दिया गया। अब details लिखें।";
-};
-$("makeReply").onclick=()=>{
- const v=$("replyText").value.trim();if(!v){$("featureStatus").textContent="पहले पुराना email paste करें।";return;}
- window._replyContext=v;
- $("note").value=($("note").value.trim()?$("note").value.trim()+"\n":"")+"इस email का professional reply तैयार करें।";
- $("replyPanel").hidden=true;$("featureStatus").textContent="Reply context जोड़ दिया गया। अब 'मेल लिखो' दबाएं।";
-};
-$("attachBtn").onclick=()=>$("attachments").click();
-$("attachments").onchange=()=>{
- window._attachedFiles=Array.from($("attachments").files||[]);
- if(window._attachedFiles.some(f=>f.size>20*1024*1024))$("featureStatus").textContent="ध्यान दें: बड़ी files Gmail API की message size limit के कारण fail हो सकती हैं।";
- $("attachmentNames").textContent=window._attachedFiles.length
-  ? "Selected: "+window._attachedFiles.map(f=>f.name).join(", ")
-  : "कोई file select नहीं है।";
-};
-function b64utf8(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
-function fileData(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=reject;r.readAsDataURL(file);});}
-async function sendGmail(){
- const clientId=window.GOOGLE_OAUTH_CLIENT_ID||"";
- if(!clientId||clientId.includes("YOUR_")){$("featureStatus").textContent="Gmail चालू करने के लिए Google OAuth Client ID सेट करना बाकी है।";return;}
- if(!$("subj").value.trim()||!$("body").value.trim()){$("featureStatus").textContent="पहले email तैयार करें।";return;}
- if(!window.google?.accounts?.oauth2){$("featureStatus").textContent="Google sign-in library load नहीं हुई। Internet check करें।";return;}
- $("gmailBtn").disabled=true;$("featureStatus").textContent="Gmail permission का इंतज़ार है…";
- try{
-  const token=await new Promise((resolve,reject)=>{
-   const c=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:"https://www.googleapis.com/auth/gmail.send",callback:r=>r.access_token?resolve(r.access_token):reject(new Error(r.error||"OAuth failed"))});
-   c.requestAccessToken();
-  });
-  const to=prompt("किस email address पर भेजना है?");
-  if(!to){$("featureStatus").textContent="Sending cancel कर दिया गया।";return;}
-  const boundary="janki_"+Date.now();
-  let mime=`To: ${to}\r\nSubject: ${$("subj").value}\r\nMIME-Version: 1.0\r\n`;
-  if(window._attachedFiles.length){
-   mime+=`Content-Type: multipart/mixed; boundary="${boundary}"\r\n\r\n--${boundary}\r\nContent-Type: text/plain; charset="UTF-8"\r\n\r\n${$("body").value}\r\n`;
-   for(const f of window._attachedFiles){
-    const data=await fileData(f);
-    mime+=`--${boundary}\r\nContent-Type: ${f.type||"application/octet-stream"}; name="${f.name}"\r\nContent-Disposition: attachment; filename="${f.name}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${data}\r\n`;
-   }
-   mime+=`--${boundary}--`;
-  } else mime+=`Content-Type: text/plain; charset="UTF-8"\r\n\r\n${$("body").value}`;
-  const raw=b64utf8(mime);
-  const resp=await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({raw})});
-  if(!resp.ok)throw new Error("Gmail API error "+resp.status);
-  $("featureStatus").textContent="Email Gmail से भेज दिया गया।";
- }catch(e){$("featureStatus").textContent="Gmail send नहीं हुआ: "+(e.message||"Error");}
- finally{$("gmailBtn").disabled=false;}
-}
-$("gmailBtn").onclick=sendGmail;
-
-try{const s=JSON.parse(localStorage.getItem('hm_me')||'null');if(s&&s.phone)apply(s);else $('login').hidden=false}catch(e){$('login').hidden=false}
-$("redo").onclick=()=>run("redo");
-$("copy").onclick=async()=>{
- const t=($("subj").value?"Subject: "+$("subj").value+"\n\n":"")+$("body").value;
- try{await navigator.clipboard.writeText(t)}catch(e){$("body").select();try{document.execCommand("copy")}catch(_){}}
- $("copy").textContent="कॉपी हो गया";setTimeout(()=>$("copy").textContent="कॉपी करो",1600);
-};
-</script>
-</body>
-</html>
+/* Intro */
+const root = document.documentElement, intro = $("intro");
+let tm = setTimeout(end, 4100);
+function end() {
+  clearTimeout(tm);
+  intro.classList.add("done");
+  root.classLis
